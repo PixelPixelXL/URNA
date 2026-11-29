@@ -169,17 +169,7 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     ];
   }
 
-  $("saveElection").addEventListener("click", () => {
-    const checkedInput = document.querySelector('input[name="electionType"]:checked');
-    state.type = checkedInput ? checkedInput.value : "municipal";
-    state.place = $("placeName").value.trim() || "Local fictício";
-    state.year = Math.min(2100, Math.max(2026, Number($("electionYear").value) || 2028));
-    state.electorate = Math.min(10000000, Math.max(1000, Number($("electorate").value) || 100000));
-    state.turnout = Math.min(1, Math.max(0, Number($("turnout").value) || 0.82));
-
-    if (state.catalogMode) {
-      if (state.type === "presidencial" && state.year === 2026) {
-        let abroadMap = null;
+  let abroadMap = null;
   let abroadCountriesLayer = null;
   let abroadCountryNames = [];
 
@@ -220,30 +210,30 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     });
     fetch("https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson")
       .then(response => {
-        if (!response.ok) throw new Error("Falha ao carregar os países");
-        return response.json();
+  if (!response.ok) throw new Error("Falha ao carregar os países");
+  return response.json();
       })
       .then(geojson => {
-        abroadCountryNames = [...new Set(geojson.features.map(displayName))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-        abroadCountriesLayer = L.geoJSON(geojson, {
-          style: styleCountry,
-          onEachFeature: (feature, layer) => {
-            const name = displayName(feature);
-            layer.bindTooltip(name, { sticky: true, direction: "top" });
-            layer.on({
-              mouseover: event => event.target.setStyle({ weight: 1.5, color: "#e8f3ff", fillOpacity: 1 }),
-              mouseout: () => layer.setStyle(styleCountry(feature)),
-              click: () => {
-                $("abroadMapStatus").textContent = name + " — participa da simulação junto com todos os demais países.";
-              }
-            });
-          }
-        }).addTo(abroadMap);
-        $("abroadMapStatus").textContent = abroadCountryNames.length + " países e territórios carregados. Todos participam automaticamente da simulação.";
-        abroadMap.fitWorld();
+  abroadCountryNames = [...new Set(geojson.features.map(displayName))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  abroadCountriesLayer = L.geoJSON(geojson, {
+    style: styleCountry,
+    onEachFeature: (feature, layer) => {
+      const name = displayName(feature);
+      layer.bindTooltip(name, { sticky: true, direction: "top" });
+      layer.on({
+        mouseover: event => event.target.setStyle({ weight: 1.5, color: "#e8f3ff", fillOpacity: 1 }),
+        mouseout: () => layer.setStyle(styleCountry(feature)),
+        click: () => {
+          $("abroadMapStatus").textContent = name + " — participa da simulação junto com todos os demais países.";
+        }
+      });
+    }
+  }).addTo(abroadMap);
+  $("abroadMapStatus").textContent = abroadCountryNames.length + " países e territórios carregados. Todos participam automaticamente da simulação.";
+  abroadMap.fitWorld();
       })
       .catch(() => {
-        $("abroadMapStatus").textContent = "Não foi possível carregar o mapa. Verifique a conexão e recarregue a página.";
+  $("abroadMapStatus").textContent = "Não foi possível carregar o mapa. Verifique a conexão e recarregue a página.";
       });
 
     document.querySelector('[data-view="abroadVoting"]')?.addEventListener("click", () => {
@@ -275,10 +265,10 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       const weights = state.candidates.map(() => 0.2 + Math.random());
       const votes = allocateVotes(validVotes, weights);
       const results = state.candidates.map((candidate, candidateIndex) => {
-        const count = votes[candidateIndex];
-        totals[candidate.id] += count;
-        const party = state.parties.find(item => item.id === candidate.partyId);
-        return { name: candidate.name, party: party ? party.acronym : "IND", votes: count, percent: validVotes ? count / validVotes * 100 : 0 };
+  const count = votes[candidateIndex];
+  totals[candidate.id] += count;
+  const party = state.parties.find(item => item.id === candidate.partyId);
+  return { name: candidate.name, party: party ? party.acronym : "IND", votes: count, percent: validVotes ? count / validVotes * 100 : 0 };
       }).sort((a, b) => b.votes - a.votes);
       return { country, electorate, validVotes, results };
     });
@@ -303,6 +293,18 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     });
   });
 
+
+
+  $("saveElection").addEventListener("click", () => {
+    const checkedInput = document.querySelector('input[name="electionType"]:checked');
+    state.type = checkedInput ? checkedInput.value : "municipal";
+    state.place = $("placeName").value.trim() || "Local fictício";
+    state.year = Math.min(2100, Math.max(2026, Number($("electionYear").value) || 2028));
+    state.electorate = Math.min(10000000, Math.max(1000, Number($("electorate").value) || 100000));
+    state.turnout = Math.min(1, Math.max(0, Number($("turnout").value) || 0.82));
+
+    if (state.catalogMode) {
+      if (state.type === "presidencial" && state.year === 2026) {
   loadPresidential2026Preset();
       } else if (state.type === "deputado-federal" && state.year === 2026) {
         state.place = "Brasil";

@@ -607,3 +607,25 @@ footer {
 .abroad-world-map .leaflet-tooltip{background:#101c35;color:#f3f7ff;border:1px solid #526783;box-shadow:none}
 .abroad-map-status{margin:8px 0 14px}
 @media(max-width:600px){.abroad-world-map{height:310px}.abroad-map-heading{font-size:13px}}
+
+
+/* Gráfico de evolução da apuração */
+.apuration-chart-panel{margin-top:18px}
+.chart-heading,.chart-meta{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.chart-heading h3{margin:0 0 6px;font-size:16px}
+.chart-heading p,.chart-meta span{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.chart-live{font-size:9px;letter-spacing:.12em;color:#9bc2ff;border:1px solid #38557d;border-radius:20px;padding:7px 9px;white-space:nowrap}
+.chart-meta{margin:16px 0 4px}
+.chart-meta strong{font-size:11px;color:#dce8fb}
+.apuration-svg{display:block;width:100%;height:auto;overflow:visible}
+.chart-grid{stroke:#33445f;stroke-width:1;stroke-dasharray:3 5}
+.chart-axis{stroke:#71829d;stroke-width:1.2}
+.chart-axis-label{fill:#93a5c0;font:11px 'DM Sans',sans-serif}
+.chart-axis-title{fill:#aabbd3;font:11px 'DM Sans',sans-serif}
+.chart-line{fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 4px #0005);transition:all .45s ease}
+.chart-point{stroke:#101a2e;stroke-width:2}
+.chart-end-label{font:700 11px 'DM Sans',sans-serif}
+.chart-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+.chart-legend-item{display:inline-flex;align-items:center;gap:7px;color:#cbd7e9;font-size:11px}
+.chart-legend-item i{width:10px;height:10px;border-radius:50%;display:inline-block}
+@media(max-width:600px){.chart-heading{align-items:flex-start}.chart-meta{align-items:flex-start;flex-direction:column}.chart-end-label{font-size:10px}}

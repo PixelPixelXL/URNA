@@ -50,7 +50,9 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     round: 1,
     roundCandidates: null,
     firstRoundResults: null,
-    stateMapResults: []
+    stateMapResults: [],
+    chartCandidates: [],
+    chartHistory: []
   };
 
   const $ = id => document.getElementById(id);
@@ -83,6 +85,9 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     state.percent = 0;
     state.votes = {};
     state.finalVotes = {};
+    state.chartCandidates = [];
+    state.chartHistory = [];
+    renderApurationChart();
     const secondRoundButton = $("startSecondRound");
     if (secondRoundButton) { secondRoundButton.hidden = true; secondRoundButton.disabled = true; }
     if ($("roundMessage")) $("roundMessage").textContent = "A eleição começa no 1º turno. A possibilidade de 2º turno será avaliada ao fim da apuração.";
@@ -114,6 +119,42 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       .sort((a, b) => b.fraction - a.fraction);
 
     for (let i = 0; i < remaining; i++) allocated[order[i % order.length].index]++;
+    return allocated;
+  }
+
+  // Distribui um lote com variação entre etapas, sem ultrapassar o total final de cada candidato.
+  function allocateCappedVotes(total, capacities, weights) {
+    const allocated = capacities.map(() => 0);
+    let remaining = total;
+
+    while (remaining > 0) {
+      const active = capacities.map((capacity, index) => index)
+        .filter(index => allocated[index] < capacities[index]);
+      if (!active.length) break;
+
+      const proposals = allocateVotes(
+        remaining,
+        active.map(index => Math.max(0.0001, weights[index]))
+      );
+      let distributed = 0;
+      active.forEach((index, position) => {
+        const amount = Math.min(proposals[position], capacities[index] - allocated[index]);
+        allocated[index] += amount;
+        distributed += amount;
+      });
+
+      if (distributed === 0) {
+        active.forEach(index => {
+          if (remaining > 0 && allocated[index] < capacities[index]) {
+            allocated[index]++;
+            remaining--;
+          }
+        });
+      } else {
+        remaining -= distributed;
+      }
+    }
+
     return allocated;
   }
 
@@ -305,6 +346,65 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
 
     if (state.catalogMode) {
       if (state.type === "presidencial" && state.year === 2026) {
+
+  function renderApurationChart() {
+    const container = $("apurationChart");
+    if (!container) return;
+    if (!state.countingStarted || !state.chartCandidates.length || !state.chartHistory.length) {
+      container.innerHTML = '<p class="empty">O gráfico aparecerá quando a apuração começar.</p>';
+      return;
+    }
+
+    const width = 760, height = 310;
+    const left = 58, right = 710, top = 24, bottom = 248;
+    const x = percent => left + (percent / 100) * (right - left);
+    const y = percent => bottom - (percent / 100) * (bottom - top);
+    const grid = [0, 25, 50, 75, 100].map(value =>
+      '<line class="chart-grid" x1="' + left + '" y1="' + y(value) +
+      '" x2="' + right + '" y2="' + y(value) + '"></line>' +
+      '<text class="chart-axis-label" x="' + (left - 12) + '" y="' + (y(value) + 4) +
+      '" text-anchor="end">' + value + '%</text>'
+    ).join("");
+    const ticks = [0, 25, 50, 75, 100].map(value =>
+      '<text class="chart-axis-label" x="' + x(value) + '" y="' + (bottom + 23) +
+      '" text-anchor="middle">' + value + '%</text>'
+    ).join("");
+    const lines = state.chartCandidates.map((candidate, index) => {
+      const party = state.parties.find(item => item.id === candidate.partyId);
+      const color = party ? party.color : (index ? "#f16b78" : "#6da2ff");
+      const points = state.chartHistory.map(point =>
+        x(point.percent).toFixed(1) + "," + y(point.shares[candidate.id] || 0).toFixed(1)
+      ).join(" ");
+      const latest = state.chartHistory[state.chartHistory.length - 1];
+      const latestShare = latest.shares[candidate.id] || 0;
+      return '<polyline class="chart-line" points="' + points + '" stroke="' + color + '"></polyline>' +
+        '<circle cx="' + x(latest.percent) + '" cy="' + y(latestShare) +
+        '" r="5" fill="' + color + '" class="chart-point"></circle>' +
+        '<text class="chart-end-label" x="' + (x(latest.percent) + 10) + '" y="' +
+        (y(latestShare) + (index ? 15 : -9)) + '" fill="' + color + '">' +
+        escapeHtml(candidate.name.length > 22 ? candidate.name.slice(0, 20) + "…" : candidate.name) +
+        ' · ' + latestShare.toFixed(1).replace(".", ",") + '%</text>';
+    }).join("");
+    const legend = state.chartCandidates.map((candidate, index) => {
+      const party = state.parties.find(item => item.id === candidate.partyId);
+      const color = party ? party.color : (index ? "#f16b78" : "#6da2ff");
+      return '<span class="chart-legend-item"><i style="background:' + color + '"></i>' +
+        escapeHtml(candidate.name) + '</span>';
+    }).join("");
+
+    container.innerHTML = '<div class="chart-meta"><span>Participação nos votos apurados</span>' +
+      '<strong>' + state.percent + '% das seções</strong></div>' +
+      '<svg class="apuration-svg" viewBox="0 0 ' + width + ' ' + height +
+      '" role="img" aria-label="Gráfico da evolução percentual dos dois candidatos mais votados na simulação">' +
+      grid + ticks + '<line class="chart-axis" x1="' + left + '" y1="' + top +
+      '" x2="' + left + '" y2="' + bottom + '"></line>' +
+      '<line class="chart-axis" x1="' + left + '" y1="' + bottom +
+      '" x2="' + right + '" y2="' + bottom + '"></line>' + lines +
+      '<text class="chart-axis-title" x="' + ((left + right) / 2) + '" y="' + (height - 8) +
+      '" text-anchor="middle">Seções apuradas</text></svg>' +
+      '<div class="chart-legend">' + legend + '</div>';
+  }
+
   loadPresidential2026Preset();
       } else if (state.type === "deputado-federal" && state.year === 2026) {
         state.place = "Brasil";
@@ -565,6 +665,10 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       state.finalVotes[candidate.id] = allocated[index];
       state.votes[candidate.id] = 0;
     });
+    state.chartCandidates = [...participants]
+      .sort((a, b) => state.finalVotes[b.id] - state.finalVotes[a.id])
+      .slice(0, 2);
+    state.chartHistory = [{ percent: 0, shares: Object.fromEntries(state.chartCandidates.map(candidate => [candidate.id, 0])) }];
 
     $("startCount").disabled = true;
     $("nextBatch").disabled = false;
@@ -574,6 +678,7 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     $("percentCounted").textContent = "0%";
     $("progressBar").style.width = "0%";
     renderResults();
+    renderApurationChart();
     toast("Apuração iniciada!");
   });
 
@@ -591,7 +696,8 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     const remainingVotes = participants.map(candidate =>
       Math.max(0, state.finalVotes[candidate.id] - (state.votes[candidate.id] || 0))
     );
-    const batchAllocation = allocateVotes(batchSize, remainingVotes);
+    const batchWeights = remainingVotes.map(votes => votes * (0.55 + Math.random() * 0.9));
+    const batchAllocation = allocateCappedVotes(batchSize, remainingVotes, batchWeights);
 
     participants.forEach((candidate, index) => {
       state.votes[candidate.id] = (state.votes[candidate.id] || 0) + batchAllocation[index];
@@ -603,6 +709,15 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       " votos fictícios contabilizados de " + totalVotes.toLocaleString("pt-BR") +
       " votantes estimados.";
     renderResults();
+    const countedVotes = Object.values(state.votes).reduce((sum, votes) => sum + votes, 0);
+    state.chartHistory.push({
+      percent: state.percent,
+      shares: Object.fromEntries(state.chartCandidates.map(candidate => [
+        candidate.id,
+        countedVotes ? (state.votes[candidate.id] || 0) / countedVotes * 100 : 0
+      ]))
+    });
+    renderApurationChart();
 
     if (state.percent === 100) {
       $("nextBatch").disabled = true;

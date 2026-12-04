@@ -1,4 +1,4 @@
-import { getSecondRoundEligibility } from "./election.js";
+import { getSecondRoundEligibility, hasArgentinaFirstRoundVictory } from "./election.js";
 import { simulateStateResults } from "./state-results.js";
 import { getGovernorCandidates2026 } from "./governor-candidates-2026.js";
 import { getFederalDeputyCandidates2026 } from "./federal-deputy-candidates-2026.js";
@@ -827,8 +827,18 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     }
     if (state.type === "governador") renderMunicipalMap({ place: state.place, candidates: participants, parties: state.parties, votes: state.votes, round: 1 });
     const winner = sorted[0];
-    const winnerShare = validVotes ? (state.votes[winner.id] || 0) / validVotes : 0;
-    if (winnerShare > 0.5) {
+    const winnerVotes = state.votes[winner.id] || 0;
+    const runnerUpVotes = sorted[1] ? (state.votes[sorted[1].id] || 0) : 0;
+    const winnerShare = validVotes ? winnerVotes / validVotes : 0;
+
+    if (state.type === "presidencial" && state.country === "AR") {
+      if (hasArgentinaFirstRoundVictory(winnerVotes, runnerUpVotes, validVotes)) {
+        const percent = (winnerShare * 100).toFixed(1).replace(".", ",");
+        const margin = validVotes ? ((winnerVotes - runnerUpVotes) / validVotes * 100).toFixed(1).replace(".", ",") : "0,0";
+        $("roundMessage").textContent = winner.name + " venceu no 1º turno com " + percent + "% dos votos válidos e vantagem de " + margin + " pontos percentuais. Não haverá balotaje.";
+        return;
+      }
+    } else if (winnerShare > 0.5) {
       $("roundMessage").textContent = winner.name + " venceu no 1º turno com mais de 50% dos votos válidos nesta simulação. Não haverá 2º turno.";
       return;
     }
@@ -841,7 +851,7 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       $("roundMessage").textContent = "São necessários pelo menos dois candidatos para realizar o 2º turno.";
       return;
     }
-    $("roundMessage").textContent = "Sem maioria absoluta no 1º turno. Classificados para o 2º turno: " + sorted[0].name + " e " + sorted[1].name + ".";
+    $("roundMessage").textContent = state.country === "AR" ? "Nenhum candidato atingiu os requisitos para vencer no 1º turno. Classificados para o balotaje: " + sorted[0].name + " e " + sorted[1].name + "." : "Sem maioria absoluta no 1º turno. Classificados para o 2º turno: " + sorted[0].name + " e " + sorted[1].name + ".";
     const button = $("startSecondRound");
     button.hidden = false;
     button.disabled = false;

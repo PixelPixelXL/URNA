@@ -122,6 +122,42 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     return allocated;
   }
 
+  // Distribui um lote com variação entre etapas, sem ultrapassar o total final de cada candidato.
+  function allocateCappedVotes(total, capacities, weights) {
+    const allocated = capacities.map(() => 0);
+    let remaining = total;
+
+    while (remaining > 0) {
+      const active = capacities.map((capacity, index) => index)
+        .filter(index => allocated[index] < capacities[index]);
+      if (!active.length) break;
+
+      const proposals = allocateVotes(
+        remaining,
+        active.map(index => Math.max(0.0001, weights[index]))
+      );
+      let distributed = 0;
+      active.forEach((index, position) => {
+        const amount = Math.min(proposals[position], capacities[index] - allocated[index]);
+        allocated[index] += amount;
+        distributed += amount;
+      });
+
+      if (distributed === 0) {
+        active.forEach(index => {
+          if (remaining > 0 && allocated[index] < capacities[index]) {
+            allocated[index]++;
+            remaining--;
+          }
+        });
+      } else {
+        remaining -= distributed;
+      }
+    }
+
+    return allocated;
+  }
+
   document.querySelectorAll(".tab").forEach(button => {
     button.addEventListener("click", () => showView(button.dataset.view));
   });
@@ -660,7 +696,8 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     const remainingVotes = participants.map(candidate =>
       Math.max(0, state.finalVotes[candidate.id] - (state.votes[candidate.id] || 0))
     );
-    const batchAllocation = allocateVotes(batchSize, remainingVotes);
+    const batchWeights = remainingVotes.map(votes => votes * (0.55 + Math.random() * 0.9));
+    const batchAllocation = allocateCappedVotes(batchSize, remainingVotes, batchWeights);
 
     participants.forEach((candidate, index) => {
       state.votes[candidate.id] = (state.votes[candidate.id] || 0) + batchAllocation[index];

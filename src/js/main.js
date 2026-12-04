@@ -407,8 +407,12 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
 
     if (state.country === "AR") {
       state.place = "Argentina";
-      loadArgentina2027Preset();
-      state.catalogMode = true;
+      // Preserve the current participant list when saving. Load defaults only
+      // if the Argentina preset has not been populated yet.
+      if (!state.parties.length || !state.candidates.length) {
+        loadArgentina2027Preset();
+        state.catalogMode = true;
+      }
       $("candidateContextNote").textContent = "Argentina · referência para as eleições legislativas de 2027. Os nomes são líderes/representantes partidários informados até agora, não candidaturas presidenciais confirmadas. Cadeiras listadas são da eleição anterior; resultados da simulação são fictícios.";
       renderPeople();
     } else if (state.catalogMode) {

@@ -9,6 +9,7 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
 
   const state = {
     type: "presidencial",
+    country: "BR",
     place: "Brasil",
     year: 2026,
     electorate: 100000,
@@ -173,6 +174,30 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
   });
   document.querySelectorAll("[data-goto]").forEach(button => {
     button.addEventListener("click", () => showView(button.dataset.goto));
+  });
+
+  $("country").addEventListener("change", () => {
+    const isArgentina = $("country").value === "AR";
+    const presidential = document.querySelector('input[name="electionType"][value="presidencial"]');
+    document.querySelectorAll('input[name="electionType"]').forEach(input => {
+      input.disabled = isArgentina && input.value !== "presidencial";
+    });
+    if (isArgentina && presidential) presidential.checked = true;
+    if (isArgentina) {
+      $("placeName").value = "Argentina";
+      $("placeName").disabled = true;
+      state.type = "presidencial";
+      $("candidateContextNote").textContent = "Argentina selecionada: o catálogo brasileiro não será carregado. Cadastre partidos e candidatos próprios para esta simulação presidencial.";
+      if (!state.candidates.length && !state.parties.length) state.catalogMode = false;
+    } else {
+      $("placeName").value = "Brasil";
+      $("placeName").disabled = false;
+      if (!state.candidates.length && !state.parties.length) state.catalogMode = true;
+      $("candidateContextNote").textContent = "Participantes pré-carregados para a simulação presidencial de 2026. Esta seleção é para o jogo, não uma confirmação de candidaturas oficialmente registradas.";
+    }
+    document.querySelectorAll('.tab[data-view="stateMap"], .tab[data-view="municipalMap"]').forEach(tab => {
+      tab.hidden = isArgentina;
+    });
   });
 
   document.querySelectorAll('input[name="electionType"]').forEach(input => {
@@ -348,13 +373,21 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
 
   $("saveElection").addEventListener("click", () => {
     const checkedInput = document.querySelector('input[name="electionType"]:checked');
-    state.type = checkedInput ? checkedInput.value : "municipal";
-    state.place = $("placeName").value.trim() || "Local fictício";
+    state.country = $("country").value;
+    state.type = state.country === "AR" ? "presidencial" : (checkedInput ? checkedInput.value : "municipal");
+    state.place = state.country === "AR" ? "Argentina" : ($("placeName").value.trim() || "Local fictício");
     state.year = Math.min(2100, Math.max(2026, Number($("electionYear").value) || 2028));
     state.electorate = Math.min(10000000, Math.max(1000, Number($("electorate").value) || 100000));
     state.turnout = Math.min(1, Math.max(0, Number($("turnout").value) || 0.82));
 
-    if (state.catalogMode) {
+    if (state.country === "AR") {
+      state.place = "Argentina";
+      state.parties = [];
+      state.candidates = [];
+      state.catalogMode = false;
+      $("candidateContextNote").textContent = "Argentina selecionada: cadastre partidos e candidatos próprios. Nenhum participante do catálogo brasileiro foi importado.";
+      renderPeople();
+    } else if (state.catalogMode) {
       if (state.type === "presidencial" && state.year === 2026) {
 
   loadPresidential2026Preset();
@@ -399,6 +432,8 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     $("turnoutStat").textContent = Math.round(state.turnout * 100) + "%";
     if (state.type === "municipal" && state.year === 2020) {
       $("setupMessage").textContent = "Eleição municipal de 2020 selecionada. As candidaturas reais dependem do município; escolha a cidade e carregue os participantes correspondentes antes de iniciar.";
+    } else if (state.country === "AR") {
+      $("setupMessage").textContent = "Eleição presidencial da Argentina configurada. Cadastre partidos e pelo menos dois candidatos fictícios para iniciar a simulação.";
     } else if (state.type === "presidencial" && state.year === 2026) {
       $("setupMessage").textContent = "Catálogo presidencial de 2026 carregado para simulação. Os nomes pré-cadastrados não significam confirmação de registro oficial no TSE.";
     }

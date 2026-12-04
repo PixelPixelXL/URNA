@@ -45,3 +45,13 @@ export function getSecondRoundEligibility(type, electorate) {
   return type === "presidencial" || type === "governador" ||
     (type === "municipal" && electorate > 200000);
 }
+
+
+// Regras argentinas para vitória presidencial no primeiro turno.
+export function hasArgentinaFirstRoundVictory(winnerVotes, runnerUpVotes, validVotes) {
+  const total = Number(validVotes) || 0;
+  if (total <= 0) return false;
+  const winnerShare = (Number(winnerVotes) || 0) / total;
+  const runnerUpShare = (Number(runnerUpVotes) || 0) / total;
+  return winnerShare > 0.45 || (winnerShare >= 0.40 && winnerShare - runnerUpShare > 0.10);
+}

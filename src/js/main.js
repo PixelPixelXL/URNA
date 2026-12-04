@@ -80,8 +80,18 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function resetCounting(silent = true) {
+  function resetCounting(silent = true, newElection = false) {
     state.countingStarted = false;
+    if (newElection) {
+      state.round = 1;
+      state.roundCandidates = null;
+      state.firstRoundResults = null;
+      state.stateMapResults = [];
+      state.debateDone = false;
+      if ($("runDebate")) $("runDebate").textContent = "Iniciar rodada de debate →";
+      if ($("stateMapRoundLabel")) $("stateMapRoundLabel").textContent = "MAPA · 1º TURNO";
+      renderStateMap();
+    }
     state.percent = 0;
     state.votes = {};
     state.finalVotes = {};
@@ -720,7 +730,9 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     renderApurationChart();
 
     if (state.percent === 100) {
+      state.countingStarted = false;
       $("nextBatch").disabled = true;
+      $("resetCount").disabled = false;
       finishRound(totalVotes);
       toast("Apuração fictícia concluída!");
     } else {
@@ -728,7 +740,7 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     }
   });
 
-  $("resetCount").addEventListener("click", () => resetCounting(false));
+  $("resetCount").addEventListener("click", () => resetCounting(false, true));
 
   function getRoundCandidates() {
     if (state.roundCandidates) return state.roundCandidates;

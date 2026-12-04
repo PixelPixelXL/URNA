@@ -808,7 +808,7 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     }
     if (state.round === 2) {
       const winner = sorted[0];
-      if (state.type === "presidencial") {
+      if (state.type === "presidencial" && state.country === "BR") {
         state.stateMapResults = simulateStateResults(participants, state.parties, state.votes);
         $("stateMapRoundLabel").textContent = "MAPA · 2º TURNO";
         renderStateMap();
@@ -819,7 +819,7 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       return;
     }
     state.firstRoundResults = sorted.map(candidate => ({ ...candidate, votes: state.votes[candidate.id] || 0 }));
-    if (state.type === "presidencial") {
+    if (state.type === "presidencial" && state.country === "BR") {
       state.stateMapResults = simulateStateResults(participants, state.parties, state.votes);
       $("stateMapRoundLabel").textContent = "MAPA · 1º TURNO";
       renderStateMap();

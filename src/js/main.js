@@ -183,18 +183,20 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       input.disabled = isArgentina && input.value !== "presidencial";
     });
     if (isArgentina && presidential) presidential.checked = true;
+    state.country = isArgentina ? "AR" : "BR";
+    state.type = "presidencial";
+    $("placeName").value = isArgentina ? "Argentina" : "Brasil";
+    $("placeName").disabled = isArgentina;
     if (isArgentina) {
-      $("placeName").value = "Argentina";
-      $("placeName").disabled = true;
-      state.type = "presidencial";
-      $("candidateContextNote").textContent = "Argentina selecionada: o catálogo brasileiro não será carregado. Cadastre partidos e candidatos próprios para esta simulação presidencial.";
-      if (!state.candidates.length && !state.parties.length) state.catalogMode = false;
+      loadArgentina2027Preset();
+      $("candidateContextNote").textContent = "Argentina · referência para as eleições legislativas de 2027. Os nomes são líderes/representantes partidários informados até agora, não candidaturas presidenciais confirmadas. Cadeiras listadas são da eleição anterior; resultados da simulação são fictícios.";
     } else {
-      $("placeName").value = "Brasil";
-      $("placeName").disabled = false;
-      if (!state.candidates.length && !state.parties.length) state.catalogMode = true;
+      loadPresidential2026Preset();
       $("candidateContextNote").textContent = "Participantes pré-carregados para a simulação presidencial de 2026. Esta seleção é para o jogo, não uma confirmação de candidaturas oficialmente registradas.";
     }
+    state.catalogMode = true;
+    resetCounting(true, true);
+    renderPeople();
     document.querySelectorAll('.tab[data-view="stateMap"], .tab[data-view="municipalMap"]').forEach(tab => {
       tab.hidden = isArgentina;
     });
@@ -242,6 +244,29 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       { id: "preset-edmilson", name: "Edmilson Costa", partyId: "preset-pcb", ballotNumber: "21", platform: "Propostas comunistas" },
       { id: "preset-rui", name: "Rui Costa Pimenta", partyId: "preset-pco", ballotNumber: "29", platform: "Causa operária" },
       { id: "preset-wilson", name: "Wilson Grassi", partyId: "preset-democrata", ballotNumber: "35", platform: "Bem-estar e defesa dos animais" }
+    ];
+  }
+
+  function loadArgentina2027Preset() {
+    const parties = [
+      { id: "ar-lla", name: "La Libertad Avanza", acronym: "LLA", color: "#7b4bd1", seats: 64 },
+      { id: "ar-fuerza-patria", name: "Fuerza Patria", acronym: "FP", color: "#2876c7", seats: 47 },
+      { id: "ar-pu", name: "Provincias Unidas", acronym: "PU", color: "#279b87", seats: 8 },
+      { id: "ar-fit-unidad", name: "Frente de Izquierda y de Trabajadores - Unidad", acronym: "FIT-U", color: "#c83d3d", seats: 3 },
+      { id: "ar-innovacion", name: "Innovación Federal", acronym: "IF", color: "#d49b35", seats: 2 },
+      { id: "ar-defendamos", name: "Defendamos Córdoba", acronym: "DC", color: "#6c8eae", seats: 1 },
+      { id: "ar-san-juan", name: "Por San Juan", acronym: "PSJ", color: "#3b9a62", seats: 1 },
+      { id: "ar-neuquinidad", name: "La Neuquinidad", acronym: "LN", color: "#8a7b65", seats: 0 }
+    ];
+    state.parties = parties;
+    state.candidates = [
+      { id: "ar-milei", name: "Javier Milei", partyId: "ar-lla", platform: "Líder partidário informado; 64 cadeiras na referência da eleição anterior" },
+      { id: "ar-kicillof", name: "Axel Kicillof", partyId: "ar-fuerza-patria", platform: "Líder partidário informado; 47 cadeiras na referência da eleição anterior" },
+      { id: "ar-schiaretti", name: "Juan Schiaretti", partyId: "ar-pu", platform: "Líder partidário informado; 8 cadeiras na referência da eleição anterior" },
+      { id: "ar-bregman", name: "Myriam Bregman", partyId: "ar-fit-unidad", platform: "Líder partidária informada; 3 cadeiras na referência da eleição anterior" },
+      { id: "ar-calletti", name: "Pamela Calletti", partyId: "ar-innovacion", platform: "Líder partidária informada; 2 cadeiras na referência da eleição anterior" },
+      { id: "ar-dela-sota", name: "Natalia de la Sota", partyId: "ar-defendamos", platform: "Líder partidária informada; 1 cadeira na referência da eleição anterior" },
+      { id: "ar-martin", name: "Fabián Martín", partyId: "ar-san-juan", platform: "Líder partidário informado; 1 cadeira na referência da eleição anterior" }
     ];
   }
 

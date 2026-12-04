@@ -357,6 +357,54 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     if (state.catalogMode) {
       if (state.type === "presidencial" && state.year === 2026) {
 
+  loadPresidential2026Preset();
+      } else if (state.type === "deputado-federal" && state.year === 2026) {
+        state.place = "Brasil";
+        const federalCatalog = getFederalDeputyCandidates2026();
+        state.parties = federalCatalog.parties;
+        state.candidates = federalCatalog.candidates;
+      } else if (state.type === "governador" && state.year === 2026) {
+        const governorCatalog = getGovernorCandidates2026(state.place);
+        if (governorCatalog) {
+          state.place = governorCatalog.uf;
+          state.parties = governorCatalog.parties;
+          state.candidates = governorCatalog.candidates;
+        } else {
+          state.parties = [];
+          state.candidates = [];
+          toast("Catálogo automático disponível para 17 estados/DF. Informe a UF ou o nome do estado.");
+        }
+      } else {
+        // Catálogos estaduais e municipais são específicos da região escolhida.
+        state.parties = [];
+        state.candidates = [];
+      }
+      renderPeople();
+    }
+
+    state.round = 1;
+    $("runDebate").textContent = "Iniciar rodada de debate →";
+    state.roundCandidates = null;
+    state.firstRoundResults = null;
+    state.stateMapResults = [];
+    $("stateMapRoundLabel").textContent = "MAPA · 1º TURNO";
+    renderStateMap();
+    resetCounting(true);
+    const electionLabel = state.type === "municipal" ? "municipal" : state.type === "governador" ? "para governador" : state.type === "deputado-federal" ? "para deputado federal" : "presidencial";
+    $("setupMessage").textContent = "Eleição " + electionLabel +
+      " configurada para " + state.place + ", " + state.year + ". Tudo pronto para montar a disputa.";
+    $("countingTitle").textContent = "Eleição de " + state.year + " · " + state.place;
+    $("countingSubtitle").textContent = state.electorate.toLocaleString("pt-BR") +
+      " eleitores cadastrados na simulação.";
+    $("turnoutStat").textContent = Math.round(state.turnout * 100) + "%";
+    if (state.type === "municipal" && state.year === 2020) {
+      $("setupMessage").textContent = "Eleição municipal de 2020 selecionada. As candidaturas reais dependem do município; escolha a cidade e carregue os participantes correspondentes antes de iniciar.";
+    } else if (state.type === "presidencial" && state.year === 2026) {
+      $("setupMessage").textContent = "Catálogo presidencial de 2026 carregado para simulação. Os nomes pré-cadastrados não significam confirmação de registro oficial no TSE.";
+    }
+    toast("Configuração salva!");
+  });
+
   function renderApurationChart() {
     const container = $("apurationChart");
     if (!container) return;
@@ -414,54 +462,6 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       '" text-anchor="middle">Seções apuradas</text></svg>' +
       '<div class="chart-legend">' + legend + '</div>';
   }
-
-  loadPresidential2026Preset();
-      } else if (state.type === "deputado-federal" && state.year === 2026) {
-        state.place = "Brasil";
-        const federalCatalog = getFederalDeputyCandidates2026();
-        state.parties = federalCatalog.parties;
-        state.candidates = federalCatalog.candidates;
-      } else if (state.type === "governador" && state.year === 2026) {
-        const governorCatalog = getGovernorCandidates2026(state.place);
-        if (governorCatalog) {
-          state.place = governorCatalog.uf;
-          state.parties = governorCatalog.parties;
-          state.candidates = governorCatalog.candidates;
-        } else {
-          state.parties = [];
-          state.candidates = [];
-          toast("Catálogo automático disponível para 17 estados/DF. Informe a UF ou o nome do estado.");
-        }
-      } else {
-        // Catálogos estaduais e municipais são específicos da região escolhida.
-        state.parties = [];
-        state.candidates = [];
-      }
-      renderPeople();
-    }
-
-    state.round = 1;
-    $("runDebate").textContent = "Iniciar rodada de debate →";
-    state.roundCandidates = null;
-    state.firstRoundResults = null;
-    state.stateMapResults = [];
-    $("stateMapRoundLabel").textContent = "MAPA · 1º TURNO";
-    renderStateMap();
-    resetCounting(true);
-    const electionLabel = state.type === "municipal" ? "municipal" : state.type === "governador" ? "para governador" : state.type === "deputado-federal" ? "para deputado federal" : "presidencial";
-    $("setupMessage").textContent = "Eleição " + electionLabel +
-      " configurada para " + state.place + ", " + state.year + ". Tudo pronto para montar a disputa.";
-    $("countingTitle").textContent = "Eleição de " + state.year + " · " + state.place;
-    $("countingSubtitle").textContent = state.electorate.toLocaleString("pt-BR") +
-      " eleitores cadastrados na simulação.";
-    $("turnoutStat").textContent = Math.round(state.turnout * 100) + "%";
-    if (state.type === "municipal" && state.year === 2020) {
-      $("setupMessage").textContent = "Eleição municipal de 2020 selecionada. As candidaturas reais dependem do município; escolha a cidade e carregue os participantes correspondentes antes de iniciar.";
-    } else if (state.type === "presidencial" && state.year === 2026) {
-      $("setupMessage").textContent = "Catálogo presidencial de 2026 carregado para simulação. Os nomes pré-cadastrados não significam confirmação de registro oficial no TSE.";
-    }
-    toast("Configuração salva!");
-  });
 
   $("partyForm").addEventListener("submit", event => {
     event.preventDefault();

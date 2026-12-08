@@ -853,15 +853,28 @@ import { renderArgentinaGeoMap } from "./argentina-maps.js";
 
     try {
       if (!argentinaGeoPromise) {
-        argentinaGeoPromise = fetch("https://apis.datos.gob.ar/georef/api/provincias?formato=geojson")
+        argentinaGeoPromise = fetch("https://infra.datos.gob.ar/georef/provincias.ndjson")
           .then(response => {
-            if (!response.ok) throw new Error("A API GeoRef não respondeu corretamente.");
-            return response.json();
+            if (!response.ok) throw new Error("O arquivo geográfico do GeoRef não respondeu corretamente.");
+            return response.text();
+          })
+          .then(source => {
+            const records = source.trim().split(/\\r?\\n/).slice(1).map(line => JSON.parse(line));
+            return {
+              type: "FeatureCollection",
+              features: records.map(record => ({
+                type: "Feature",
+                properties: { id: record.id, nombre: record.nombre },
+                geometry: record.geometria
+              }))
+            };
           });
       }
       const geojson = await argentinaGeoPromise;
-      if (!Array.isArray(geojson.features) || geojson.features.length !== 24) {
-        throw new Error("A fonte geográfica não retornou as 24 unidades esperadas.");
+      if (!Array.isArray(geojson.features) || geojson.features.length !== 24 ||
+          geojson.features.some(feature => !feature.geometry ||
+            !["Polygon", "MultiPolygon"].includes(feature.geometry.type))) {
+        throw new Error("A fonte geográfica não retornou as 24 geometrias provinciais esperadas.");
       }
 
       const resultsByRegion = {};
@@ -906,6 +919,7 @@ import { renderArgentinaGeoMap } from "./argentina-maps.js";
         round
       });
     } catch (error) {
+      argentinaGeoPromise = null;
       map.innerHTML = '<p class="empty">Não foi possível carregar o mapa argentino: ' +
         escapeHtml(error.message) + '</p>';
       legend.innerHTML = '<span class="empty">Mapa indisponível. Tente novamente ao recarregar a página.</span>';

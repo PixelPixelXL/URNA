@@ -4,6 +4,7 @@ import { getGovernorCandidates2026 } from "./governor-candidates-2026.js";
 import { getFederalDeputyCandidates2026 } from "./federal-deputy-candidates-2026.js";
 import { renderMunicipalMap } from "./municipal-maps.js";
 import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
+import { renderArgentinaGeoMap } from "./argentina-maps.js";
 (() => {
   "use strict";
 
@@ -58,6 +59,7 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
 
   const $ = id => document.getElementById(id);
   let stateMapGeoPromise = null;
+  let argentinaGeoPromise = null;
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
@@ -197,9 +199,16 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     state.catalogMode = true;
     resetCounting(true, true);
     renderPeople();
-    document.querySelectorAll('.tab[data-view="stateMap"], .tab[data-view="municipalMap"]').forEach(tab => {
-      tab.hidden = isArgentina;
-    });
+    document.querySelector('.tab[data-view="stateMap"]').hidden = isArgentina;
+    document.querySelector('.tab[data-view="municipalMap"]').hidden = false;
+    document.querySelector('.tab[data-view="municipalMap"]').textContent = isArgentina
+      ? "06 · Mapa por província"
+      : "06 · Mapa municipal";
+    const mapIntro = document.querySelector("#municipalMap .map-intro");
+    if (mapIntro) mapIntro.textContent = isArgentina
+      ? "Mapa das 23 províncias argentinas e da Cidade Autônoma de Buenos Aires (CABA). As cores indicam o partido/candidato mais votado em cada unidade na simulação."
+      : "No modo presidencial, o mapa reúne os municípios dos 26 estados e do Distrito Federal. No modo governador, mostra o estado selecionado. As cores indicam o vencedor fictício em cada município; selecione uma área para consultar os votos simulados.";
+    if (isArgentina) showView("municipalMap");
   });
 
   document.querySelectorAll('input[name="electionType"]').forEach(input => {
@@ -824,6 +833,81 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
     return state.candidates.filter(candidate => candidate.office !== "governor" && candidate.office !== "mayor");
   }
 
+  async function renderArgentinaResultsMap({ candidates, parties, votes, round }) {
+    const map = $("municipalMapCanvas");
+    const legend = $("municipalMapLegend");
+    const detail = $("municipalMapDetail");
+    const summary = $("municipalMapSummary");
+    if (!map || !legend || !detail || !summary || !candidates?.length) return;
+
+    $("municipalMapTitle").textContent = "Argentina · resultados por província";
+    $("municipalMapRoundLabel").textContent = "MAPA · " + round + "º TURNO";
+    map.innerHTML = '<p class="empty">Carregando as províncias argentinas…</p>';
+    legend.innerHTML = "";
+    detail.innerHTML = "";
+    summary.innerHTML = "";
+
+    try {
+      if (!argentinaGeoPromise) {
+        argentinaGeoPromise = fetch("https://apis.datos.gob.ar/georef/api/provincias?formato=geojson")
+          .then(response => {
+            if (!response.ok) throw new Error("A API GeoRef não respondeu corretamente.");
+            return response.json();
+          });
+      }
+      const geojson = await argentinaGeoPromise;
+      if (!Array.isArray(geojson.features) || geojson.features.length !== 24) {
+        throw new Error("A fonte geográfica não retornou as 24 unidades esperadas.");
+      }
+
+      const resultsByRegion = {};
+      const hashValue = value => {
+        let hash = 2166136261;
+        for (const character of String(value)) {
+          hash ^= character.charCodeAt(0);
+          hash = Math.imul(hash, 16777619);
+        }
+        return hash >>> 0;
+      };
+
+      geojson.features.forEach(feature => {
+        const properties = feature.properties || {};
+        const id = String(properties.id ?? properties.codigo ?? properties.IN1 ?? "");
+        if (!id) return;
+        const weights = candidates.map(candidate =>
+          Math.max(0.01, (Number(votes[candidate.id]) || 0) *
+            (0.72 + (hashValue(id + candidate.id) % 5600) / 10000))
+        );
+        const total = 12000 + (hashValue(id + "urnaturnout") % 88001);
+        const allocated = allocateVotes(total, weights);
+        const rows = candidates.map((candidate, index) => {
+          const party = parties.find(item => item.id === candidate.partyId);
+          return {
+            id: candidate.id,
+            name: candidate.name,
+            party: party?.acronym || "IND",
+            color: party?.color || "#718096",
+            votes: allocated[index],
+            percent: allocated[index] / total * 100
+          };
+        }).sort((a, b) => b.votes - a.votes);
+        resultsByRegion[id] = { total, rows };
+      });
+
+      renderArgentinaGeoMap({
+        geojson,
+        resultsByRegion,
+        regionId: feature => feature.properties?.id ?? feature.properties?.codigo ?? feature.properties?.IN1,
+        regionName: feature => feature.properties?.nombre ?? feature.properties?.name ?? "Unidade sem nome",
+        round
+      });
+    } catch (error) {
+      map.innerHTML = '<p class="empty">Não foi possível carregar o mapa argentino: ' +
+        escapeHtml(error.message) + '</p>';
+      legend.innerHTML = '<span class="empty">Mapa indisponível. Tente novamente ao recarregar a página.</span>';
+    }
+  }
+
   function finishRound(totalVotes) {
     const participants = getRoundCandidates();
     const sorted = [...participants].sort((a, b) => (state.votes[b.id] || 0) - (state.votes[a.id] || 0));
@@ -842,6 +926,9 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
         renderStateMap();
         renderPresidentialMunicipalMap({ candidates: participants, parties: state.parties, votes: state.votes, round: 2 });
       }
+      if (state.type === "presidencial" && state.country === "AR") {
+        renderArgentinaResultsMap({ candidates: participants, parties: state.parties, votes: state.votes, round: 2 });
+      }
       if (state.type === "governador") renderMunicipalMap({ place: state.place, candidates: participants, parties: state.parties, votes: state.votes, round: 2 });
       $("roundMessage").textContent = "Vencedor simulado do 2º turno: " + winner.name + " (" + (validVotes ? ((state.votes[winner.id] / validVotes) * 100).toFixed(1).replace(".", ",") : "0,0") + "% dos votos válidos).";
       return;
@@ -852,6 +939,9 @@ import { renderPresidentialMunicipalMap } from "./municipal-maps.js";
       $("stateMapRoundLabel").textContent = "MAPA · 1º TURNO";
       renderStateMap();
       renderPresidentialMunicipalMap({ candidates: participants, parties: state.parties, votes: state.votes, round: 1 });
+    }
+    if (state.type === "presidencial" && state.country === "AR") {
+      renderArgentinaResultsMap({ candidates: participants, parties: state.parties, votes: state.votes, round: 1 });
     }
     if (state.type === "governador") renderMunicipalMap({ place: state.place, candidates: participants, parties: state.parties, votes: state.votes, round: 1 });
     const winner = sorted[0];

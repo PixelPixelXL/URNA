@@ -5,24 +5,50 @@ const escapeHtml = value =>
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[character]);
 
-const getPolygons = geometry => {
-  if (geometry?.type === "Polygon") return [geometry.coordinates];
-  if (geometry?.type === "MultiPolygon") return geometry.coordinates;
-  return [];
-};
-
 const normalize = value => String(value ?? "")
   .normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "")
   .toLowerCase()
   .trim();
 
-function buildProjection(features, width, height, padding) {
+// Nomes alternativos comuns -> nome canônico (já normalizado).
+const ALIASES = {
+  "caba": "ciudad autonoma de buenos aires",
+  "ciudad de buenos aires": "ciudad autonoma de buenos aires",
+  "capital federal": "ciudad autonoma de buenos aires",
+  "provincia de buenos aires": "buenos aires",
+  "tierra del fuego": "tierra del fuego, antartida e islas del atlantico sur"
+};
+const canon = value => { const n = normalize(value); return ALIASES[n] ?? n; };
+const stripZeros = value => /^\d+$/.test(String(value)) ? String(Number(value)) : String(value);
+
+const ID_KEYS = ["id", "codigo", "code", "in1", "IN1", "cod_prov", "provincia_id"];
+const NAME_KEYS = ["nombre", "nam", "NAM", "name", "NAME", "gna", "provincia"];
+const pick = (props, keys) => { for (const key of keys) if (props?.[key] != null && props[key] !== "") return props[key]; return undefined; };
+
+// Recorte padrão: Argentina continental + Terra do Fogo + ilhas próximas [lngMin, latMin, lngMax, latMax].
+// Sem isso, polígonos da Antártida/Geórgias do Sul esticam o enquadramento e o mapa fica minúsculo.
+// Use bounds: null para desenhar tudo.
+export const DEFAULT_BOUNDS = [-74, -56, -53, -21];
+
+const ringCenter = ring => [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
+const getPolygons = (geometry, bounds) => {
+  const all = geometry?.type === "Polygon" ? [geometry.coordinates]
+    : geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
+  if (!bounds) return all;
+  return all.filter(polygon => {
+    if (!polygon[0]?.length) return false;
+    const [x, y] = ringCenter(polygon[0]);
+    return x >= bounds[0] && x <= bounds[2] && y >= bounds[1] && y <= bounds[3];
+  });
+};
+
+function buildProjection(features, width, height, padding, bounds) {
   const points = [];
-  features.forEach(feature => getPolygons(feature.geometry).forEach(polygon =>
+  features.forEach(feature => getPolygons(feature.geometry, bounds).forEach(polygon =>
     polygon.forEach(ring => ring.forEach(point => points.push(point)))
   ));
-  if (!points.length) throw new Error("O GeoJSON não contém coordenadas válidas.");
+  if (!points.length) throw new Error("O GeoJSON não contém coordenadas válidas (dentro do recorte).");
 
   const latitude = points.reduce((sum, point) => sum + point[1], 0) / points.length;
   const project = ([longitude, lat]) => [longitude * Math.cos(latitude * Math.PI / 180), lat];
@@ -46,8 +72,8 @@ function buildProjection(features, width, height, padding) {
   };
 }
 
-function featurePath(geometry, toSvg) {
-  return getPolygons(geometry).map(polygon => polygon.map(ring =>
+function featurePath(geometry, toSvg, bounds) {
+  return getPolygons(geometry, bounds).map(polygon => polygon.map(ring =>
     ring.map((point, index) => {
       const [x, y] = toSvg(point);
       return (index ? "L" : "M") + x.toFixed(2) + " " + y.toFixed(2);
@@ -57,40 +83,58 @@ function featurePath(geometry, toSvg) {
 
 /**
  * Desenha uma camada GeoJSON argentina.
- * A propriedade "regionId" deve corresponder à chave usada em resultsByRegion.
- * Os resultados recebidos são simulados pelo URNA; não são dados eleitorais oficiais.
+ * resultsByRegion pode ser indexado por id (com ou sem zeros à esquerda) ou por nome da região
+ * (acentos, maiúsculas e apelidos como CABA/Tierra del Fuego são tolerados).
+ * Devolve { total, matched, unmatched } para diagnóstico. Os resultados são simulados.
  */
 export function renderArgentinaGeoMap({
   geojson,
   resultsByRegion,
-  regionId = feature => feature.properties?.id ?? feature.properties?.codigo ?? feature.properties?.IN1,
-  regionName = feature => feature.properties?.nombre ?? feature.properties?.nam ?? feature.properties?.name ?? "Região sem nome",
+  regionId = feature => pick(feature.properties, ID_KEYS) ?? feature.id,
+  regionName = feature => pick(feature.properties, NAME_KEYS) ?? "Região sem nome",
   title = "Argentina · mapa eleitoral",
-  round = 1
+  round = 1,
+  bounds = DEFAULT_BOUNDS
 }) {
-  const map = $("municipalMapCanvas");
-  const legend = $("municipalMapLegend");
-  const detail = $("municipalMapDetail");
-  const summary = $("municipalMapSummary");
-  const heading = $("municipalMapTitle");
-  const roundLabel = $("municipalMapRoundLabel");
+  if (typeof geojson?.then === "function")
+    throw new Error("geojson é uma Promise: use await (ex.: await fetch(url).then(r => r.json())).");
 
-  if (!map || !legend || !detail || !summary) return;
+  const els = {
+    municipalMapCanvas: $("municipalMapCanvas"), municipalMapLegend: $("municipalMapLegend"),
+    municipalMapDetail: $("municipalMapDetail"), municipalMapSummary: $("municipalMapSummary")
+  };
+  const missing = Object.keys(els).filter(key => !els[key]);
+  if (missing.length) {
+    console.warn("renderArgentinaGeoMap: elementos ausentes no HTML: " + missing.join(", "));
+    return null;
+  }
+  const map = els.municipalMapCanvas, legend = els.municipalMapLegend, detail = els.municipalMapDetail, summary = els.municipalMapSummary;
+  const heading = $("municipalMapTitle"), roundLabel = $("municipalMapRoundLabel");
+
   const features = (geojson?.features ?? []).filter(feature =>
     feature.geometry && ["Polygon", "MultiPolygon"].includes(feature.geometry.type)
   );
-
   if (!features.length) {
+    console.warn("renderArgentinaGeoMap: sem polígonos. Tipo recebido: " + (geojson?.type ?? typeof geojson) +
+      " (TopoJSON precisa ser convertido para GeoJSON).");
     map.innerHTML = '<p class="empty">A camada geográfica argentina não contém regiões válidas.</p>';
-    return;
+    return null;
   }
 
+  // Índice tolerante: id literal, id sem zeros, nome normalizado e apelidos.
+  const lookup = new Map();
+  Object.entries(resultsByRegion ?? {}).forEach(([key, value]) => {
+    [key, stripZeros(key), canon(key)].forEach(variant => { if (!lookup.has(variant)) lookup.set(variant, value); });
+  });
+  const findResult = (id, name) => lookup.get(id) ?? lookup.get(stripZeros(id)) ?? lookup.get(canon(name));
+
   const width = 900, height = 900;
-  const toSvg = buildProjection(features, width, height, 14);
-  const rows = features.map(feature => {
-    const id = String(regionId(feature));
-    const result = resultsByRegion?.[id] ?? resultsByRegion?.[normalize(regionName(feature))];
-    return { feature, id, name: regionName(feature), result };
+  const toSvg = buildProjection(features, width, height, 14, bounds);
+  const rows = features.map((feature, index) => {
+    const raw = regionId(feature);
+    const id = raw == null ? "regiao-" + index : String(raw); // nunca "undefined": ids duplicados quebram o clique
+    const name = regionName(feature);
+    return { feature, id, name, result: findResult(id, name) };
   });
 
   if (heading) heading.textContent = title;
@@ -101,8 +145,9 @@ export function renderArgentinaGeoMap({
     rows.map(({ feature, id, name, result }) => {
       const winner = result?.rows?.[0];
       const fill = winner?.color || "#64748b";
-      return '<path class="municipality-shape" d="' + featurePath(feature.geometry, toSvg) +
-        '" fill="' + escapeHtml(fill) + '" data-region-id="' + escapeHtml(id) +
+      // style="fill" vence qualquer regra de CSS; o atributo fill perderia para ela.
+      return '<path class="municipality-shape" fill-rule="evenodd" d="' + featurePath(feature.geometry, toSvg, bounds) +
+        '" style="fill:' + escapeHtml(fill) + '" data-region-id="' + escapeHtml(id) +
         '" tabindex="0" role="button" aria-label="' + escapeHtml(name) +
         (winner ? ": " + escapeHtml(winner.name) + " venceu" : ": sem resultado") +
         '"><title>' + escapeHtml(name) + (winner ? " — " + escapeHtml(winner.name) : " — sem resultado") +
@@ -152,11 +197,15 @@ export function renderArgentinaGeoMap({
   });
 
   const withResults = rows.filter(row => row.result);
+  const unmatched = rows.filter(row => !row.result).map(row => row.name);
+  if (unmatched.length) console.warn("renderArgentinaGeoMap: " + unmatched.length + " região(ões) sem resultado associado: " + unmatched.join(", "));
   summary.innerHTML = "<h3>Resumo geográfico</h3><p>" +
     withResults.length.toLocaleString("pt-BR") + " de " +
     rows.length.toLocaleString("pt-BR") +
     " regiões possuem resultados associados.</p>" +
     '<p class="municipal-summary-note">Resultados fictícios do simulador. As divisões territoriais dependem da camada geográfica utilizada.</p>';
+
+  return { total: rows.length, matched: withResults.length, unmatched };
 }
 
 export function normalizeArgentinaRegionName(value) {

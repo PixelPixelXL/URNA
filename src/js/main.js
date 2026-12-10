@@ -859,7 +859,7 @@ import { renderArgentinaGeoMap } from "./argentina-maps.js";
             return response.text();
           })
           .then(source => {
-            const records = source.trim().split(/\r?\n/).slice(1).map(line => JSON.parse(line));
+            const records = source.trim().split(/\r?\n/).map(line => JSON.parse(line));
             return {
               type: "FeatureCollection",
               features: records.map(record => ({

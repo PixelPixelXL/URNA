@@ -210,7 +210,7 @@ import { renderArgentinaGeoMap } from "./argentina-maps.js";
       : "No modo presidencial, o mapa reúne os municípios dos 26 estados e do Distrito Federal. No modo governador, mostra o estado selecionado. As cores indicam o vencedor fictício em cada município; selecione uma área para consultar os votos simulados.";
     const mapSource = document.querySelector("#municipalMap .map-source");
     if (mapSource) mapSource.textContent = isArgentina
-      ? "Geometria: Servicio de Normalización de Datos Geográficos de Argentina (GeoRef). Resultados fictícios do URNA."
+      ? "Geometria: Instituto Geográfico Nacional da Argentina (IGN), via projeto Poncho (licença MIT). Resultados fictícios do URNA."
       : "Malha municipal: IBGE · API de Malhas Territoriais · qualidade mínima. Votos simulados.";
     if (isArgentina) showView("municipalMap");
   });

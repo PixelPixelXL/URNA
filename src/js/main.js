@@ -853,21 +853,10 @@ import { renderArgentinaGeoMap } from "./argentina-maps.js";
 
     try {
       if (!argentinaGeoPromise) {
-        argentinaGeoPromise = fetch("https://infra.datos.gob.ar/georef/provincias.ndjson")
+        argentinaGeoPromise = fetch(new URL("../../data/argentina-provincias.geojson", import.meta.url))
           .then(response => {
-            if (!response.ok) throw new Error("O arquivo geográfico do GeoRef não respondeu corretamente.");
-            return response.text();
-          })
-          .then(source => {
-            const records = source.trim().split(/\r?\n/).map(line => JSON.parse(line));
-            return {
-              type: "FeatureCollection",
-              features: records.map(record => ({
-                type: "Feature",
-                properties: { id: record.id, nombre: record.nombre },
-                geometry: record.geometria
-              }))
-            };
+            if (!response.ok) throw new Error("O arquivo geográfico local da Argentina não foi encontrado.");
+            return response.json();
           });
       }
       const geojson = await argentinaGeoPromise;
